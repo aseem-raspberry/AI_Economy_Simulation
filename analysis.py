@@ -4,6 +4,8 @@ Analysis & Visualization Module
 
 Fan charts, sensitivity analysis (Sobol indices), and summary plots for
 the Monte Carlo AI-Economy simulation.
+
+Sobol analysis is parallelized via multiprocessing for significant speedup.
 """
 
 import numpy as np
@@ -13,6 +15,8 @@ matplotlib.use("Agg")  # non-interactive backend
 import matplotlib.pyplot as plt
 from pathlib import Path
 from typing import Optional
+from concurrent.futures import ProcessPoolExecutor, as_completed
+import multiprocessing
 
 from simulation import SimulationConfig, SimulationResults, run_simulation
 
@@ -21,7 +25,8 @@ from simulation import SimulationConfig, SimulationResults, run_simulation
 # Fan Charts
 # ──────────────────────────────────────────────────────────────────────────────
 
-_PERIOD_LABELS = [f"{i * 6}mo" for i in range(11)]
+def _make_period_labels(n):
+    return [f"{i * 6}mo" for i in range(n)]
 
 
 def plot_fan_charts(results: SimulationResults, out_dir: str = "plots") -> None:
@@ -54,6 +59,7 @@ def _draw_fan(data: np.ndarray, title: str, path: str) -> None:
     """Draw a single fan chart and save."""
     T = data.shape[1]
     x = np.arange(T)
+    labels = _make_period_labels(T)
 
     p5  = np.percentile(data, 5, axis=0)
     p25 = np.percentile(data, 25, axis=0)
@@ -69,7 +75,7 @@ def _draw_fan(data: np.ndarray, title: str, path: str) -> None:
     ax.set_xlabel("Period (6-month increments)")
     ax.set_ylabel("Value")
     ax.set_xticks(x)
-    ax.set_xticklabels(_PERIOD_LABELS[:T], fontsize=8)
+    ax.set_xticklabels(labels, fontsize=8)
     ax.legend(fontsize=8)
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
@@ -109,7 +115,7 @@ def plot_terminal_distributions(results: SimulationResults,
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Self-contained Sobol Sensitivity Analysis (no SALib dependency)
+# Self-contained Sobol Sensitivity Analysis (parallelized)
 # ──────────────────────────────────────────────────────────────────────────────
 
 def _saltelli_sample(bounds: list, n: int, rng: np.random.Generator) -> np.ndarray:
@@ -186,9 +192,30 @@ def _sobol_analyze(Y: np.ndarray, n: int, D: int) -> dict:
     return {"S1": S1, "ST": ST}
 
 
+def _run_single_sobol_simulation(args):
+    """
+    Worker function for parallel Sobol evaluation.
+    Each call runs a single simulation with specific parameters.
+    """
+    i, param_row, base_seed, base_n_paths = args
+    cfg = SimulationConfig(
+        n_paths=max(500, base_n_paths // 20),
+        seed=base_seed + i,
+        mu_C=float(param_row[0]),
+        sigma_C=float(param_row[1]),
+        friction=float(param_row[2]),
+        elasticity=float(param_row[3]),
+        realloc_rate=float(param_row[4]),
+        U_threshold=float(param_row[5]),
+    )
+    res = run_simulation(cfg)
+    return i, res.gini_proxy, res.demand_collapse_prob, res.debt_gdp_stress_prob
+
+
 def run_sobol_analysis(base_config: Optional[SimulationConfig] = None,
                        n_sobol: int = 64,
-                       out_dir: str = "plots") -> dict:
+                       out_dir: str = "plots",
+                       max_workers: Optional[int] = None) -> dict:
     """
     Sobol sensitivity analysis over 6 key parameters.
 
@@ -198,6 +225,8 @@ def run_sobol_analysis(base_config: Optional[SimulationConfig] = None,
       - Demand Collapse Probability
       - Debt/GDP Stress Probability
 
+    Simulations are run in parallel using ProcessPoolExecutor for speed.
+
     Parameters
     ----------
     base_config : SimulationConfig, optional
@@ -206,6 +235,8 @@ def run_sobol_analysis(base_config: Optional[SimulationConfig] = None,
         Saltelli N parameter (total evals = N × (2D + 2)).
     out_dir : str
         Directory for output plots.
+    max_workers : int, optional
+        Max parallel workers. Defaults to CPU count.
 
     Returns
     -------
@@ -244,25 +275,29 @@ def run_sobol_analysis(base_config: Optional[SimulationConfig] = None,
     Y_demand = np.zeros(n_evals)
     Y_debt = np.zeros(n_evals)
 
-    # Run simulation for each parameter combination (reduced paths for speed)
-    for i in range(n_evals):
-        cfg = SimulationConfig(
-            n_paths=max(500, base_config.n_paths // 20),
-            seed=base_config.seed + i,
-            mu_C=param_samples[i, 0],
-            sigma_C=param_samples[i, 1],
-            friction=param_samples[i, 2],
-            elasticity=param_samples[i, 3],
-            realloc_rate=param_samples[i, 4],
-            U_threshold=param_samples[i, 5],
-        )
-        res = run_simulation(cfg)
-        Y_gini[i] = res.gini_proxy
-        Y_demand[i] = res.demand_collapse_prob
-        Y_debt[i] = res.debt_gdp_stress_prob
+    # Build work items
+    work_items = [
+        (i, param_samples[i], base_config.seed, base_config.n_paths)
+        for i in range(n_evals)
+    ]
 
-        if (i + 1) % 100 == 0 or i == n_evals - 1:
-            print(f"    [{i + 1}/{n_evals}]")
+    # Run simulations in parallel
+    if max_workers is None:
+        max_workers = min(multiprocessing.cpu_count(), 8)
+
+    completed = 0
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+        futures = {executor.submit(_run_single_sobol_simulation, item): item[0]
+                   for item in work_items}
+
+        for future in as_completed(futures):
+            i, gini, demand, debt = future.result()
+            Y_gini[i] = gini
+            Y_demand[i] = demand
+            Y_debt[i] = debt
+            completed += 1
+            if completed % 100 == 0 or completed == n_evals:
+                print(f"    [{completed}/{n_evals}]")
 
     # Analyze
     analysis = {}

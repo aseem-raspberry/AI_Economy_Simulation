@@ -111,7 +111,8 @@ class SimulationResults:
 # ──────────────────────────────────────────────────────────────────────────────
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
-    """Numerically stable sigmoid."""
+    """Numerically stable sigmoid — clips to prevent overflow warnings."""
+    x = np.clip(x, -500, 500)
     return np.where(x >= 0,
                     1.0 / (1.0 + np.exp(-x)),
                     np.exp(x) / (1.0 + np.exp(x)))
