@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monte Carlo AI-Economy Simulation</title>
+    <meta name="description"
+        content="Interactive Monte Carlo simulation modeling AI technology, labor markets, and governance co-evolution over a 5-year horizon.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        surface: {
+                            primary: '#0a0c14',
+                            secondary: '#0f1219',
+                            card: 'rgba(18, 22, 36, 0.85)',
+                            'card-hover': 'rgba(24, 30, 50, 0.95)',
+                            input: 'rgba(15, 18, 28, 0.9)',
+                        },
+                        border: {
+                            DEFAULT: 'rgba(100, 110, 180, 0.12)',
+                            hover: 'rgba(108, 99, 255, 0.3)',
+                        },
+                        text: {
+                            primary: '#e8eaf0',
+                            secondary: '#8b90a5',
+                            muted: '#5a5f75',
+                        },
+                        accent: {
+                            DEFAULT: '#6c63ff',
+                            glow: 'rgba(108, 99, 255, 0.25)',
+                        },
+                        accent2: {
+                            DEFAULT: '#00d2ff',
+                            glow: 'rgba(0, 210, 255, 0.2)',
+                        },
+                        success: '#00e676',
+                        warning: '#ffab40',
+                        danger: '#ff5252',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    borderRadius: {
+                        sm: '8px',
+                        md: '14px',
+                        lg: '20px',
+                        xl: '28px',
+                    },
+                    boxShadow: {
+                        card: '0 4px 24px rgba(0, 0, 0, 0.35), 0 1px 4px rgba(0, 0, 0, 0.2)',
+                        glow: '0 0 30px rgba(108, 99, 255, 0.25)',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.8s ease',
+                        'slide-up': 'slideUp 0.5s ease',
+                        'spin-fast': 'spin 0.8s linear infinite',
+                    },
+                },
+            },
+        }
+    </script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body class="font-sans bg-surface-primary text-text-primary min-h-screen overflow-x-hidden leading-relaxed text-base">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <div class="text-text-secondary text-base font-medium">Running 10,000 Monte Carlo paths…</div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[400px_1fr] min-h-screen relative z-[1]">
+
+        <!-- ═══ SIDEBAR ═══════════════════════════════════════════════════════ -->
+        <aside
+            class="sidebar bg-gradient-to-br from-[rgba(20,24,40,0.9)] to-[rgba(12,15,25,0.95)] backdrop-blur-[20px] border-r border-white/5 p-6 px-5 overflow-y-auto h-auto lg:h-screen lg:sticky lg:top-0">
+
+            <div class="text-center mb-7 pb-5 border-b border-border">
+                <h1
+                    class="text-2xl font-bold bg-gradient-to-r from-accent to-accent2 bg-clip-text text-transparent tracking-tight">
+                    ⚡ AI-Economy Simulator</h1>
+                <div class="text-xs text-text-muted mt-1.5 tracking-widest uppercase">Monte Carlo · 5-Year Horizon · 10K
+                    Paths</div>
+            </div>
+
+            <!-- ── AI Growth ──────────────────────────────────────────────── -->
+            <div class="param-group open mb-1.5">
+                <div
+                    class="param-group-header flex items-center justify-between px-3.5 py-3 bg-white/[0.02] border border-border rounded-sm cursor-pointer transition-all duration-300 select-none hover:bg-white/[0.04] hover:border-border-hover">
+                    <h3 class="text-sm font-semibold text-text-secondary flex items-center gap-2 tracking-wide"><span
+                            class="text-lg">🧠</span> AI Growth</h3>
+                    <span class="chevron text-xs text-text-muted transition-transform duration-150">▼</span>
+                </div>
+                <div class="param-group-body overflow-hidden transition-all duration-500 px-2">
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Mean log-growth rate of AI capability per 6-month period (ln(2) ≈ doubling). ↑ Higher = faster exponential AI improvement, more displacement pressure. ↓ Lower = slower AI progress, gentler labor market impact.">Doubling
+                                Rate (μ_C)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="mu_C-val">0.693</span>
+                        </div>
+                        <input type="range" id="mu_C" name="mu_C" min="0.20" max="1.50" step="0.001" value="0.693">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Standard deviation of AI capability growth shocks. ↑ Higher = wider spread of outcomes, more uncertainty in AI progress. ↓ Lower = more predictable, tighter AI growth trajectories.">Growth
+                                Volatility (σ_C)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="sigma_C-val">0.15</span>
+                        </div>
+                        <input type="range" id="sigma_C" name="sigma_C" min="0.01" max="0.50" step="0.01" value="0.15">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Adoption & Regulation ──────────────────────────────────── -->
+            <div class="param-group mb-1.5">
+                <div
+                    class="param-group-header flex items-center justify-between px-3.5 py-3 bg-white/[0.02] border border-border rounded-sm cursor-pointer transition-all duration-300 select-none hover:bg-white/[0.04] hover:border-border-hover">
+                    <h3 class="text-sm font-semibold text-text-secondary flex items-center gap-2 tracking-wide"><span
+                            class="text-lg">📈</span> Adoption &amp; Regulation</h3>
+                    <span class="chevron text-xs text-text-muted transition-transform duration-150">▼</span>
+                </div>
+                <div class="param-group-body overflow-hidden transition-all duration-500 px-2">
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Starting fraction of the economy that has adopted AI (Bass diffusion model). ↑ Higher = AI is already widespread at t=0, faster saturation. ↓ Lower = AI starts niche, leaves more room for S-curve growth.">Initial
+                                Adoption (A₀)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="A0-val">0.05</span>
+                        </div>
+                        <input type="range" id="A0" name="A0" min="0.01" max="0.30" step="0.01" value="0.05">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="External innovation coefficient in the Bass diffusion model — the rate at which non-adopters discover AI independently. ↑ Higher = more organic discovery, faster early adoption. ↓ Lower = adoption depends more on word-of-mouth (imitation).">Innovation
+                                Coeff (p)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="p_innov-val">0.01</span>
+                        </div>
+                        <input type="range" id="p_innov" name="p_innov" min="0.001" max="0.10" step="0.001"
+                            value="0.01">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Base imitation coefficient — how fast non-adopters copy existing adopters (word-of-mouth effect). Scales with AI capability. ↑ Higher = rapid viral adoption, faster S-curve. ↓ Lower = slower peer-driven spread.">Imitation
+                                Base (q)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="q_imit_base-val">0.30</span>
+                        </div>
+                        <input type="range" id="q_imit_base" name="q_imit_base" min="0.05" max="0.80" step="0.01"
+                            value="0.30">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How much government redistribution policy slows down AI adoption (regulatory drag). ↑ Higher = regulations heavily impede AI adoption. ↓ Lower = policy has minimal effect on adoption speed.">Regulatory
+                                Friction</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="friction-val">0.15</span>
+                        </div>
+                        <input type="range" id="friction" name="friction" min="0.00" max="0.50" step="0.01"
+                            value="0.15">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Labor Market ───────────────────────────────────────────── -->
+            <div class="param-group mb-1.5">
+                <div
+                    class="param-group-header flex items-center justify-between px-3.5 py-3 bg-white/[0.02] border border-border rounded-sm cursor-pointer transition-all duration-300 select-none hover:bg-white/[0.04] hover:border-border-hover">
+                    <h3 class="text-sm font-semibold text-text-secondary flex items-center gap-2 tracking-wide"><span
+                            class="text-lg">👷</span> Labor Market</h3>
+                    <span class="chevron text-xs text-text-muted transition-transform duration-150">▼</span>
+                </div>
+                <div class="param-group-body overflow-hidden transition-all duration-500 px-2">
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How sensitive labor displacement is to AI capability level (log-capability elasticity). ↑ Higher = AI capability strongly drives job displacement. ↓ Lower = displacement is less affected by raw AI power.">Capability
+                                Elasticity (α)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="alpha_L-val">0.30</span>
+                        </div>
+                        <input type="range" id="alpha_L" name="alpha_L" min="0.05" max="0.80" step="0.01" value="0.30">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How sensitive labor displacement is to the adoption rate. ↑ Higher = wider AI adoption causes sharply more displacement. ↓ Lower = adoption growth translates to less displacement.">Adoption
+                                Elasticity (β)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="beta_L-val">0.50</span>
+                        </div>
+                        <input type="range" id="beta_L" name="beta_L" min="0.10" max="1.00" step="0.01" value="0.50">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Shifts the sigmoid threshold for when displacement kicks in. Think of it as 'how much AI + adoption is needed before jobs start disappearing'. ↑ Higher = displacement only starts at very high AI/adoption levels. ↓ Lower = displacement begins earlier.">Displacement
+                                Shift (γ)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="gamma_L-val">3.00</span>
+                        </div>
+                        <input type="range" id="gamma_L" name="gamma_L" min="1.00" max="6.00" step="0.10" value="3.00">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="The natural/structural unemployment floor that exists even without any AI impact. ↑ Higher = economy has a higher baseline jobless rate. ↓ Lower = tighter labor market at baseline.">Structural
+                                Unemployment</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="U_base-val">0.04</span>
+                        </div>
+                        <input type="range" id="U_base" name="U_base" min="0.01" max="0.10" step="0.01" value="0.04">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How fast displaced workers find new jobs (labor market flexibility). Offsets displacement proportionally to adoption. ↑ Higher = workers adapt quickly, unemployment stays lower. ↓ Lower = slow retraining, displacement turns into lasting unemployment.">Reallocation
+                                Rate</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="realloc_rate-val">0.20</span>
+                        </div>
+                        <input type="range" id="realloc_rate" name="realloc_rate" min="0.05" max="0.60" step="0.01"
+                            value="0.20">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Government Policy ──────────────────────────────────────── -->
+            <div class="param-group mb-1.5">
+                <div
+                    class="param-group-header flex items-center justify-between px-3.5 py-3 bg-white/[0.02] border border-border rounded-sm cursor-pointer transition-all duration-300 select-none hover:bg-white/[0.04] hover:border-border-hover">
+                    <h3 class="text-sm font-semibold text-text-secondary flex items-center gap-2 tracking-wide"><span
+                            class="text-lg">🏛️</span> Government Policy</h3>
+                    <span class="chevron text-xs text-text-muted transition-transform duration-150">▼</span>
+                </div>
+                <div class="param-group-body overflow-hidden transition-all duration-500 px-2">
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Starting level of government redistribution as a fraction of GDP (e.g. transfers, UBI). ↑ Higher = government starts with generous safety nets. ↓ Lower = minimal initial redistribution.">Initial
+                                Redistribution (R₀)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="R0-val">0.15</span>
+                        </div>
+                        <input type="range" id="R0" name="R0" min="0.05" max="0.40" step="0.01" value="0.15">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Upper ceiling on redistribution as a fraction of GDP. Caps how far government spending can go. ↑ Higher = governments can spend more to cushion unemployment. ↓ Lower = fiscal constraint limits the safety net.">Max
+                                Redistribution</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="R_max-val">0.60</span>
+                        </div>
+                        <input type="range" id="R_max" name="R_max" min="0.10" max="0.80" step="0.01" value="0.60">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Unemployment rate that triggers increased government redistribution. Below this, redistribution decays. ↑ Higher = government only acts at high unemployment. ↓ Lower = government responds to even small unemployment spikes.">Unemployment
+                                Trigger</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="U_threshold-val">0.10</span>
+                        </div>
+                        <input type="range" id="U_threshold" name="U_threshold" min="0.04" max="0.25" step="0.01"
+                            value="0.10">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How aggressively the government increases redistribution when unemployment exceeds the trigger threshold. ↑ Higher = swift, large policy response to unemployment. ↓ Lower = gradual, cautious policy adjustment.">Policy
+                                Elasticity</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="elasticity-val">0.50</span>
+                        </div>
+                        <input type="range" id="elasticity" name="elasticity" min="0.10" max="1.50" step="0.01"
+                            value="0.50">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Rate at which redistribution shrinks when unemployment is below the trigger. Multiplied each period. ↑ Higher (→1.0) = redistribution persists even when not needed. ↓ Lower = redistribution is quickly withdrawn as unemployment drops.">Policy
+                                Decay Rate</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="R_decay-val">0.95</span>
+                        </div>
+                        <input type="range" id="R_decay" name="R_decay" min="0.80" max="1.00" step="0.01" value="0.95">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Economy ────────────────────────────────────────────────── -->
+            <div class="param-group mb-1.5">
+                <div
+                    class="param-group-header flex items-center justify-between px-3.5 py-3 bg-white/[0.02] border border-border rounded-sm cursor-pointer transition-all duration-300 select-none hover:bg-white/[0.04] hover:border-border-hover">
+                    <h3 class="text-sm font-semibold text-text-secondary flex items-center gap-2 tracking-wide"><span
+                            class="text-lg">💰</span> Economy</h3>
+                    <span class="chevron text-xs text-text-muted transition-transform duration-150">▼</span>
+                </div>
+                <div class="param-group-body overflow-hidden transition-all duration-500 px-2">
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Baseline share of GDP going to corporate profits (before AI effects). ↑ Higher = capital owners start with a larger income share. ↓ Lower = workers get a bigger share of the pie initially.">Base
+                                Profit Share (π₀)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="pi_base-val">0.30</span>
+                        </div>
+                        <input type="range" id="pi_base" name="pi_base" min="0.15" max="0.50" step="0.01" value="0.30">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How much AI-driven productivity gains boost profit share. ↑ Higher = productivity gains flow disproportionately to profits (more inequality). ↓ Lower = productivity improvements are shared more evenly.">Profit
+                                Uplift (δ)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="delta_pi-val">0.15</span>
+                        </div>
+                        <input type="range" id="delta_pi" name="delta_pi" min="0.05" max="0.40" step="0.01"
+                            value="0.15">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How much government redistribution reduces corporate profit share (taxation/transfer drag). ↑ Higher = redistribution significantly cuts into profits. ↓ Lower = redistribution has less impact on corporate earnings.">Redistribution
+                                Drag (λ)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="lambda_pi-val">0.20</span>
+                        </div>
+                        <input type="range" id="lambda_pi" name="lambda_pi" min="0.05" max="0.50" step="0.01"
+                            value="0.20">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Scales how much AI capability × adoption translates into productivity gains (affects both profit share and GDP). ↑ Higher = AI delivers large productivity boosts. ↓ Lower = AI's real-world productivity impact is modest.">Productivity
+                                Coeff (κ)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="kappa-val">0.10</span>
+                        </div>
+                        <input type="range" id="kappa" name="kappa" min="0.01" max="0.30" step="0.01" value="0.10">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="Background GDP growth rate per 6-month period, independent of AI effects. ↑ Higher = strong baseline economic growth. ↓ Lower = stagnant economy without AI-driven productivity.">Base
+                                GDP Growth</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="g_base-val">0.01</span>
+                        </div>
+                        <input type="range" id="g_base" name="g_base" min="0.00" max="0.05" step="0.001" value="0.01">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How much AI-driven productivity gains boost GDP growth. ↑ Higher = AI is a powerful GDP growth engine. ↓ Lower = AI productivity gains have limited macro impact.">GDP
+                                Productivity Uplift (ψ)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="psi_g-val">0.10</span>
+                        </div>
+                        <input type="range" id="psi_g" name="psi_g" min="0.01" max="0.30" step="0.01" value="0.10">
+                    </div>
+                    <div class="mb-4 group/tip relative">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span
+                                class="text-sm text-text-secondary font-medium cursor-help border-b border-dotted border-text-muted/40"
+                                data-tooltip="How much excess unemployment (above 8%) drags down GDP growth. Captures demand destruction from joblessness. ↑ Higher = unemployment severely hurts the economy. ↓ Lower = economy is more resilient to high unemployment.">Unemployment
+                                GDP Drag (ω)</span>
+                            <span class="font-mono text-sm text-accent2 font-medium min-w-[50px] text-right"
+                                id="omega_g-val">0.30</span>
+                        </div>
+                        <input type="range" id="omega_g" name="omega_g" min="0.05" max="0.60" step="0.01" value="0.30">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Simulation Controls ────────────────────────────────────── -->
+            <div class="mt-5 pt-4 border-t border-border">
+                <div class="grid grid-cols-2 gap-2.5 mb-3.5">
+                    <div class="flex flex-col gap-1">
+                        <label for="n-paths"
+                            class="text-xs text-text-muted font-medium uppercase tracking-wider">Paths</label>
+                        <input type="number" id="n-paths" value="10000" min="100" max="50000" step="1000"
+                            class="bg-surface-input border border-border rounded-sm px-2.5 py-2 text-text-primary font-mono text-sm outline-none transition-all duration-150 focus:border-accent focus:shadow-[0_0_0_3px_rgba(108,99,255,0.25)]">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label for="seed"
+                            class="text-xs text-text-muted font-medium uppercase tracking-wider">Seed</label>
+                        <input type="number" id="seed" value="42" min="0" max="999999"
+                            class="bg-surface-input border border-border rounded-sm px-2.5 py-2 text-text-primary font-mono text-sm outline-none transition-all duration-150 focus:border-accent focus:shadow-[0_0_0_3px_rgba(108,99,255,0.25)]">
+                    </div>
+                </div>
+                <button id="btn-run"
+                    class="btn-run w-full py-3.5 bg-gradient-to-r from-accent to-accent2 border-none rounded-md text-white font-sans text-base font-bold tracking-wide cursor-pointer transition-all duration-300 relative overflow-hidden hover:-translate-y-px hover:shadow-glow active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">⚡
+                    Run Simulation</button>
+                <button id="btn-reset"
+                    class="w-full py-2.5 bg-transparent border border-border rounded-md text-text-secondary font-sans text-sm font-medium cursor-pointer transition-all duration-300 mt-2 hover:border-danger hover:text-danger">↺
+                    Reset to Defaults</button>
+            </div>
+        </aside>
+
+        <!-- ═══ MAIN CONTENT ══════════════════════════════════════════════════ -->
+        <main class="p-7 px-8 overflow-y-auto max-lg:p-4">
+
+            <!-- Welcome State -->
+            <div id="welcome-state"
+                class="flex flex-col items-center justify-center h-[70vh] text-center animate-fade-in">
+                <div class="text-7xl mb-5 opacity-60">🎲</div>
+                <h2
+                    class="text-3xl font-bold bg-gradient-to-r from-accent to-accent2 bg-clip-text text-transparent mb-3">
+                    Ready to Simulate</h2>
+                <p class="text-text-muted text-base max-w-[480px] leading-relaxed">Adjust the parameters on the left and
+                    click <strong class="text-text-secondary">Run Simulation</strong> to explore how AI technology,
+                    labor markets, and governance co-evolve over the next 5 years across 10,000 Monte Carlo paths.</p>
+            </div>
+
+            <!-- Results (hidden until first run) -->
+            <div id="results" class="results">
+
+                <!-- Config Badge -->
+                <div id="config-badge"
+                    class="inline-flex items-center gap-4 bg-white/[0.03] border border-border rounded-md px-4 py-2 mb-6 text-sm [&_span]:text-text-muted [&_strong]:text-accent2 [&_strong]:font-mono">
+                </div>
+
+                <!-- Risk Metrics -->
+                <h2 class="text-xl font-bold text-text-primary mb-4 flex items-center gap-2"><span
+                        class="text-xl">🚨</span> Risk Metrics</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                    <div
+                        class="metric-card gini group bg-gradient-to-br from-[rgba(20,24,40,0.9)] to-[rgba(12,15,25,0.95)] border border-white/5 rounded-lg p-6 text-center transition-all duration-300 relative overflow-hidden hover:-translate-y-[3px] hover:shadow-card hover:border-border-hover">
+                        <div class="text-xs text-text-muted uppercase tracking-widest font-semibold mb-2">Gini Proxy
+                        </div>
+                        <div class="font-mono text-4xl font-bold bg-gradient-to-r from-accent to-accent2 bg-clip-text text-transparent"
+                            id="metric-gini">—</div>
+                        <div class="text-sm text-text-muted mt-2 leading-snug">Income inequality dispersion across paths
+                        </div>
+                    </div>
+                    <div
+                        class="metric-card demand group bg-gradient-to-br from-[rgba(20,24,40,0.9)] to-[rgba(12,15,25,0.95)] border border-white/5 rounded-lg p-6 text-center transition-all duration-300 relative overflow-hidden hover:-translate-y-[3px] hover:shadow-card hover:border-border-hover">
+                        <div class="text-xs text-text-muted uppercase tracking-widest font-semibold mb-2">Demand
+                            Collapse</div>
+                        <div class="font-mono text-4xl font-bold bg-gradient-to-r from-accent to-accent2 bg-clip-text text-transparent"
+                            id="metric-demand">—</div>
+                        <div class="text-sm text-text-muted mt-2 leading-snug">Paths where consumer share &lt; 50% of
+                            GDP</div>
+                    </div>
+                    <div
+                        class="metric-card debt group bg-gradient-to-br from-[rgba(20,24,40,0.9)] to-[rgba(12,15,25,0.95)] border border-white/5 rounded-lg p-6 text-center transition-all duration-300 relative overflow-hidden hover:-translate-y-[3px] hover:shadow-card hover:border-border-hover">
+                        <div class="text-xs text-text-muted uppercase tracking-widest font-semibold mb-2">Debt/GDP
+                            Stress</div>
+                        <div class="font-mono text-4xl font-bold bg-gradient-to-r from-accent to-accent2 bg-clip-text text-transparent"
+                            id="metric-debt">—</div>
+                        <div class="text-sm text-text-muted mt-2 leading-snug">Paths where redistribution exceeds 40% of
+                            GDP</div>
+                    </div>
+                </div>
+
+                <!-- Summary Stats -->
+                <h2 class="text-xl font-bold text-text-primary mb-4 flex items-center gap-2"><span
+                        class="text-xl">📊</span> Terminal Statistics (t = 5yr)</h2>
+                <div
+                    class="bg-gradient-to-br from-[rgba(20,24,40,0.9)] to-[rgba(12,15,25,0.95)] border border-white/5 rounded-lg p-6 mb-8 overflow-x-auto">
+                    <table class="w-full border-collapse text-sm">
+                        <thead>
+                            <tr>
+                                <th
+                                    class="text-left px-4 py-3 text-text-muted text-xs uppercase tracking-widest font-semibold border-b border-border">
+                                    Variable</th>
+                                <th
+                                    class="text-left px-4 py-3 text-text-muted text-xs uppercase tracking-widest font-semibold border-b border-border">
+                                    Median</th>
+                                <th
+                                    class="text-left px-4 py-3 text-text-muted text-xs uppercase tracking-widest font-semibold border-b border-border">
+                                    Mean</th>
+                                <th
+                                    class="text-left px-4 py-3 text-text-muted text-xs uppercase tracking-widest font-semibold border-b border-border">
+                                    P5</th>
+                                <th
+                                    class="text-left px-4 py-3 text-text-muted text-xs uppercase tracking-widest font-semibold border-b border-border">
+                                    P95</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stats-tbody"
+                            class="[&_td]:px-4 [&_td]:py-3 [&_td]:border-b [&_td]:border-white/[0.02] [&_td]:font-mono [&_td]:text-sm [&_td]:text-text-secondary [&_td:first-child]:font-sans [&_td:first-child]:font-medium [&_td:first-child]:text-text-primary [&_tr:hover_td]:bg-accent/[0.04]">
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Fan Charts -->
+                <h2 class="text-xl font-bold text-text-primary mb-4 flex items-center gap-2"><span
+                        class="text-xl">📈</span> Fan Charts &amp; Distributions</h2>
+                <div class="mb-8">
+                    <div id="plot-tabs"
+                        class="flex flex-wrap gap-1.5 mb-4 p-1.5 bg-white/[0.02] rounded-md border border-border"></div>
+                    <div id="plot-display"
+                        class="bg-gradient-to-br from-[rgba(20,24,40,0.9)] to-[rgba(12,15,25,0.95)] border border-white/5 rounded-lg p-4 min-h-[300px] flex items-center justify-center [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-sm">
+                        <p class="text-text-muted text-base">Select a tab to view</p>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+
+</html>
